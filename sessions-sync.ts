@@ -1,8 +1,8 @@
 import type { HostTracePut, HostTraceRow } from './sdk.d.ts';
-import { conflict } from './errors.ts';
+import { PluginError, conflict } from './errors.ts';
 import { pool } from './pool.ts';
 import { oneLine, redact } from './redact.ts';
-import type { RelicSession, SessionDetail } from './relic5.ts';
+import type { RelicSession, SessionDetail, SessionWindow } from './relic5.ts';
 import { SESSION_ID_RE, editedFiles, eligible, sessionToPut, sortAscending, sortTime } from './sessions-map.ts';
 import type { Run } from './state.ts';
 
@@ -23,17 +23,8 @@ export async function syncSessions(run: Run) {
 
   const stored = st.watermark();
   const storedMs = stored ? Date.parse(stored) : NaN;
-  const since = input.since ?? (Number.isFinite(storedMs) ? storedMs - LOOKBACK_MS : null);
   const overrideAhead = input.since !== undefined && Number.isFinite(storedMs) && input.since > storedMs;
-  let { sessions, window } = await relic.sessions(since, input.until ?? null);
-  // relic5 narrowed the lookback (more than a page) and the narrowed window stops at or before the watermark: part of the
-  // overlap went unread. Never hide that: report lookbackSkipped, and read forward from the watermark when the caller's
-  // range goes past it, so the call still makes progress. A narrowed window that ends after the watermark read it all.
-  const lookback = input.since === undefined && Number.isFinite(storedMs);
-  const end = input.until ?? Infinity;
-  const narrowed = window.until !== null && Date.parse(window.until) < end;
-  const lookbackSkipped = lookback && narrowed && Date.parse(window.until as string) <= storedMs;
-  if (lookbackSkipped && end > storedMs) ({ sessions, window } = await relic.sessions(storedMs, input.until ?? null));
+  const { sessions, window, lookbackSkipped } = await readRange(relic, input.since, input.until, storedMs);
 
   const refusedIds = new Set(adopt.refused.map((r) => r.sessionId));
   const suspicious = new Set(adopt.suspiciousMissing);
@@ -138,6 +129,32 @@ async function withoutSettled(run: Run, rows: RelicSession[], watermark: number)
   }
   const oldIds = new Set(old.map((s) => s.uuid));
   return rows.filter((s) => !(oldIds.has(s.uuid) && present.has(s.uuid)));
+}
+
+/**
+ * Two reads, never mixed. FORWARD [watermark, until] alone decides how far the watermark may move, so the sync always
+ * makes progress. LOOKBACK [watermark - 48 h, watermark] only adds sessions the hub indexed late; when relic5 cannot fit
+ * it in a page it is cut (or refused), and the call says so with lookbackSkipped. An explicit since is one plain read.
+ */
+async function readRange(relic: Run['relic'], since: number | undefined, until: number | undefined, storedMs: number):
+  Promise<{ sessions: RelicSession[]; window: SessionWindow; lookbackSkipped: boolean }> {
+  if (since !== undefined || !Number.isFinite(storedMs)) return { ...(await relic.sessions(since ?? null, until ?? null)), lookbackSkipped: false };
+  const end = until ?? Infinity;
+  const backTo = Math.min(storedMs, end);
+  let back: RelicSession[] = [], lookbackSkipped = false, backWindow: SessionWindow | null = null;
+  try {
+    const got = await relic.sessions(storedMs - LOOKBACK_MS, backTo);
+    back = got.sessions;
+    backWindow = got.window;
+    lookbackSkipped = got.window.until !== null && Date.parse(got.window.until) < backTo;
+  } catch (e) {
+    if (!(e instanceof PluginError && e.status === 409)) throw e;
+    lookbackSkipped = true;
+  }
+  if (!(end > storedMs)) return { sessions: back, window: backWindow ?? { since: new Date(storedMs - LOOKBACK_MS).toISOString(), until: new Date(backTo).toISOString() }, lookbackSkipped };
+  const fwd = await relic.sessions(storedMs, until ?? null);
+  const ids = new Set(fwd.sessions.map((s) => s.uuid));
+  return { sessions: [...fwd.sessions, ...back.filter((s) => !ids.has(s.uuid))], window: fwd.window, lookbackSkipped };
 }
 
 /** Apply one batch; on a throw retry one by one. A validation throw is final (invalid), any other is transient. */
