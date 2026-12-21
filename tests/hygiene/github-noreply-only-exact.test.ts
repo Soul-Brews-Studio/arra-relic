@@ -7,4 +7,5 @@ test("GitHub's own noreply@github.com is allowed; any other address at github.co
   expect(violations(`someone${at}github.com`)).not.toEqual([]);
   expect(violations(`xnoreply${at}github.com`)).not.toEqual([]);
   expect(violations(`noreply${at}github.company.io`)).not.toEqual([]);
+  expect(violations(`noreply${at}github.com.evil.io`)).not.toEqual([]);
 });
