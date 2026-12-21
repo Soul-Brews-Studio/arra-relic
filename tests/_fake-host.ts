@@ -99,7 +99,7 @@ export class FakeHost {
       this.calls.push('traces.list');
       let rows = this.traces.filter((t) => t.tenant === this.space);
       if (q.sessionIds) rows = rows.filter((t) => q.sessionIds!.includes(t.sessionId));
-      if (q.mine) rows = rows.filter((t) => t.createdBy === `plugin:${PLUGIN}`);
+      if (q.mine !== false) rows = rows.filter((t) => t.createdBy === `plugin:${PLUGIN}`);
       return { traces: rows.slice(0, q.limit ?? 50).map((t) => this.row(t)), total: rows.length, hasMore: false };
     },
     adopt: async (items: Array<{ sessionId: string; query: string }>, opts: { writtenBefore: number; project?: string }): Promise<HostTraceAdoptResult> => {

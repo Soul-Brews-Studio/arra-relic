@@ -21,5 +21,5 @@ test('a session that fails three runs in a row goes to stuck and stops holding t
   expect(r.host.settings.get('watermark:relic')).toBe(session(3).endedAt!);
   expect(r.host.traces.map((t) => t.sessionId)).toEqual(['sess-0001', 'sess-0003']);
   const next = await syncSessionsRoute(r.ctx({ apply: false }));
-  expect(next).toMatchObject({ considered: 1, stuck: ['sess-0002'] });
+  expect(next).toMatchObject({ considered: 2, stuck: ['sess-0002'] });
 });

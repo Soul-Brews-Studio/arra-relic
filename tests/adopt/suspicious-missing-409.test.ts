@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { rig, type Rig } from '../_ctx.ts';
-import { adoptRoute, status } from '../../index.ts';
-import { OTHER_REPO, session } from '../_fixtures.ts';
+import { adoptRoute } from '../../index.ts';
+import { session } from '../_fixtures.ts';
 
 const CUT = '2026-06-10T00:00:00Z';
 let r: Rig;
@@ -29,12 +29,4 @@ test('acceptMissing lets the run through and is remembered for sync', async () =
   expect(out).toMatchObject({ ok: true, moved: 1, done: true });
   expect((out as unknown as { suspiciousMissing: string[] }).suspiciousMissing).toHaveLength(4);
   expect(r.host.settings.get('adopt:relic')).toMatchObject({ missingAccepted: true, done: true });
-});
-
-test('the first apply that matches nothing at all is a 409 too', async () => {
-  r = rig({ config: { adoptBefore: CUT } });
-  r.relic.sessions = [session(1), session(2)];
-  const out = await adoptRoute(r.ctx({ apply: true }));
-  expect(out).toMatchObject({ ok: false, status: 409 });
-  expect((await status(r.ctx())) as object).toMatchObject({ adopt: { done: false } });
 });

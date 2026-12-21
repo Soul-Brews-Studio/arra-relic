@@ -17,6 +17,6 @@ export function clock(start: number = Date.now(), now: () => number = Date.now):
     elapsed,
     canStart: () => elapsed() < START_LIMIT_MS,
     canStartMemory: () => HANDLER_MS - elapsed() >= MEMORY_NEEDS_MS,
-    timeoutFor: (cfgMs) => Math.max(1000, Math.min(cfgMs, REQUEST_LIMIT_MS - elapsed())),
+    timeoutFor: (cfgMs) => Math.min(cfgMs, REQUEST_LIMIT_MS - elapsed()),
   };
 }

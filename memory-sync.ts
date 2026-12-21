@@ -9,7 +9,10 @@ import type { MemoryKey, Run } from './state.ts';
 
 const BATCH = 25;
 /** core reports refused ids as `plugin_<name>_<id>` (per chunk); ours is the tail. */
-const wasRefused = (refused: string[], id: string) => refused.some((r) => r === id || r.includes(`_${id}`));
+export const wasRefused = (refused: string[], id: string, name: string) => {
+  const full = `plugin_${name}_${id}`;
+  return refused.some((r) => r === full || r.startsWith(`${full}__chunk_`));
+};
 type Planned = { key: string; id: string; uid: string; ts: string; n: number; doc: HostPutDoc; title: string };
 
 /** relic5 memory notes -> documents of type `memory`. A rewritten note is a new version that supersedes the old one. */
@@ -86,15 +89,16 @@ export async function syncMemory(run: Run) {
     try {
       const res = await host.documents!.put!(batch.map((p) => p.doc), opts);
       for (const p of batch) {
-        if (wasRefused(res.refused, p.id)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
+        if (wasRefused(res.refused, p.id, host.plugin.name)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
       }
       for (const e of res.errors ?? []) errors.push(oneLine(redact(String(e)), 120));
+      st.setSeen([...seen]);
     } catch {
       for (const p of batch) {
         if (failedKeys.has(p.key)) continue;
         try {
           const res = await host.documents!.put!([p.doc], opts);
-          if (wasRefused(res.refused, p.id)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
+          if (wasRefused(res.refused, p.id, host.plugin.name)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
         } catch (e) { fail(p, e instanceof Error ? e.message : 'put failed'); }
       }
     }

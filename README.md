@@ -78,9 +78,11 @@ server with `ORACLE_TENANT_TOKEN` set and call it with `tenant: "<the space>"` a
 - **status**: read-only. Whether the guards pass (`spaceOk`, else a `reason`), relic5 reachability, and counts.
 - **adopt**: moves the older tool's unowned default-space session traces into the private space, keeping their ids. Only rows
   last written before `adoptBefore` move; a row that is linked, ambiguous or taken is refused and stays where it is
-  (`leftInDefault`). A batch where more than 10 % of the expected rows are missing stops with a 409 unless `acceptMissing`.
+  (`leftInDefault`). A batch where more than 10 % of the expected rows are missing stops with a 409 unless `acceptMissing`. Known limit: core matches rows by session id, project and an empty owner, so an agent's own
+  session trace of the same id and project, written before `adoptBefore`, can be moved too. Only a full run (no `sessionIds`)
+  can mark adopt done.
 - **sync_sessions**: Claude main sessions of the configured repo, oldest first, written as traces in batches of 25. A
-  watermark makes the next call start where this one stopped. A session that fails three calls in a row is set aside (`stuck`).
+  watermark makes the next call start where this one stopped, re-reading the last 48 hours so a late-indexed session is not missed. A session that fails three calls in a row is set aside (`stuck`).
 - **sync_memory**: notes of the configured projects and types. User and note types are off by default. Each note is keyed by
   project and file name; a rewrite supersedes the previous version.
 

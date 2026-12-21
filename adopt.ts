@@ -13,6 +13,7 @@ async function walk(run: Run): Promise<RelicSession[]> {
   const seen = new Map<string, RelicSession>();
   let since: number | null = null;
   for (let i = 0; i < MAX_WINDOWS; i++) {
+    if (i > 0 && !run.clock.canStart()) break;
     const { sessions, window } = await run.relic.sessions(since, null);
     for (const s of sessions) seen.set(s.uuid, s);
     if (!window.until) break;
@@ -60,7 +61,7 @@ export async function adopt(run: Run) {
   const items: Array<{ sessionId: string; query: string }> = [];
   const startedAt = new Map<string, number>();
   for (const d of read.done) {
-    if (explicit && !isOurs(d.value, cfg)) { refused.push({ sessionId: d.item.uuid, reason: 'not-ours' }); continue; }
+    if (explicit && (!isOurs(d.value, cfg) || (d.value.uuid !== null && d.value.uuid !== d.item.uuid))) { refused.push({ sessionId: d.item.uuid, reason: 'not-ours' }); continue; }
     items.push({ sessionId: d.item.uuid, query: titleOf(d.value, d.item, cfg) });
     startedAt.set(d.item.uuid, parseTs(d.item.startedAt));
   }
@@ -88,9 +89,10 @@ export async function adopt(run: Run) {
     const sus = res.missing.filter((id) => (startedAt.get(id) ?? Infinity) < writtenBefore);
     moved += batchMoved; already += res.already.length; handled += batch.length;
     state.moved += batchMoved; state.already += res.already.length;
-    refused.push(...res.refused);
-    state.refused.push(...res.refused.filter((r) => !state.refused.some((x) => x.sessionId === r.sessionId)));
-    state.leftInDefault = uniq([...state.leftInDefault, ...res.refused.map((r) => r.sessionId)]);
+    const safe = res.refused.map((r) => ({ sessionId: r.sessionId, reason: reasonWord(r.reason) }));
+    refused.push(...safe);
+    state.refused.push(...safe.filter((r) => !state.refused.some((x) => x.sessionId === r.sessionId)));
+    state.leftInDefault = uniq([...state.leftInDefault, ...safe.map((r) => r.sessionId)]);
     if (!input.acceptMissing && firstEver && moved + already === 0 && res.missing.length > 0) stopWith = 'nothing matched on the first adopt: check traceProject and adoptBefore';
     else if (!input.acceptMissing && sus.length > batch.length / 10) stopWith = `${sus.length} sessions expected in default were not found: check traceProject and adoptBefore`;
     if (stopWith) break;
@@ -103,10 +105,13 @@ export async function adopt(run: Run) {
   st.setAdopt(state);
   if (stopWith) throw conflict(stopWith);
   const remaining = open.length - handled - notOurs;
-  const done = remaining <= 0 && !stoppedEarly && handled === items.length;
+  // an explicit-id run is a spot fix: only a full walk may declare adopt finished
+  const done = !explicit && remaining <= 0 && !stoppedEarly && handled === items.length;
   if (done) { state.done = true; state.at = new Date().toISOString(); st.setAdopt(state); }
   return { ...base, moved, already, missing, refused, suspiciousMissing: suspicious, remaining: Math.max(0, remaining), done: state.done,
     ...(stoppedEarly || (!done && handled < items.length) ? { stoppedEarly: true } : {}) };
 }
 
+/** Core's refused reasons can name the space (`taken in <space>`): keep only a fixed word. */
+const reasonWord = (r: string): string => (/^(ambiguous|linked|invalid-id|not-ours)$/.test(r) ? r : /^taken\b/.test(r) ? 'taken' : 'refused');
 const uniq = <T>(xs: T[]): T[] => [...new Set(xs)];

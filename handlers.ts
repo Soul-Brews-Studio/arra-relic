@@ -92,9 +92,20 @@ export async function run(ctx: PluginHandlerContext, action: Action, viaMcp = fa
   }
 }
 
+/** Core messages that mean a deploy mistake: mapped to fixed words, never echoed. */
+const KNOWN_HOST: Array<[string, number, string]> = [
+  ['moves sessions only into a space with its own token', 409, 'the space has no own token entry'],
+  ['refused under an all-spaces request', 409, 'the call was an all-spaces request'],
+];
+
 function failure(ctx: PluginHandlerContext, e: unknown): Result {
   if (e instanceof PluginError) return { ok: false, status: e.status, error: redact(e.message) };
   const timedOut = ctx.signal.aborted;
+  const known = e instanceof Error ? KNOWN_HOST.find(([prefix]) => e.message.includes(prefix)) : undefined;
+  if (known && !timedOut) {
+    try { ctx.host.log.error('relic call failed', { name: known[2] }); } catch { /* logging must not mask the answer */ }
+    return { ok: false, status: known[1], error: `${known[1]}: ${known[2]}` };
+  }
   try { ctx.host.log.error('relic call failed', { name: e instanceof Error ? e.name : 'unknown' }); } catch { /* logging must not mask the answer */ }
   return timedOut ? { ok: false, status: 504, error: '504: the call was aborted' } : { ok: false, status: 500, error: '500: unexpected error' };
 }

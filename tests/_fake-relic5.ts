@@ -11,6 +11,8 @@ export interface FakeRelic5 {
   log: string[];
   mode: 'ok' | 'redirect' | 'oversize' | 'html';
   failSession: Set<string>;
+  /** relic5 resolves /api/session?id= by prefix: id -> the uuid it answers with */
+  resolveTo: Record<string, string>;
   /** called for every request, before it is answered */
   onRequest?: (path: string) => void;
   stop(): void;
@@ -21,7 +23,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 
 /** A relic5 hub on a loopback port. Rows carry canaries in every field the plugin must not read; the sessions list honours since/until/home like relic5. */
 export function startRelic5(): FakeRelic5 {
   const me: FakeRelic5 = {
-    url: '', sessions: [], titles: {}, recaps: {}, notes: [], shows: {}, log: [], mode: 'ok', failSession: new Set(), stop: () => server.stop(true),
+    url: '', sessions: [], titles: {}, recaps: {}, notes: [], shows: {}, log: [], mode: 'ok', failSession: new Set(), resolveTo: {}, stop: () => server.stop(true),
   };
   const server = Bun.serve({
     port: 0, hostname: '127.0.0.1',
@@ -54,7 +56,7 @@ export function startRelic5(): FakeRelic5 {
           if (me.failSession.has(id)) return new Response('boom', { status: 500 });
           const s = me.sessions.find((x) => x.uuid === id);
           return json({
-            uuid: id, repo: s?.repo ?? null, title: me.titles[id] ?? null, name: CANARY.name, display_title: CANARY.displayTitle, reading: CANARY.reading,
+            uuid: me.resolveTo[id] ?? id, repo: s?.repo ?? null, title: me.titles[id] ?? null, name: CANARY.name, display_title: CANARY.displayTitle, reading: CANARY.reading,
             resume: CANARY.resume, cwd: `/Users/${CANARY.home}/x`, branch: CANARY.machine, subagents: [{ tier: 'sub' }, { tier: 'sub' }],
           });
         }

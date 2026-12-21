@@ -26,6 +26,22 @@ test('no file carries a private string', async () => {
   expect(hits).toEqual([]);
 });
 
+// the first commit predates this plugin work; everything after it is ours
+async function ours(format: string): Promise<string> {
+  const root = (await $`git rev-list --max-parents=0 HEAD`.cwd(ROOT).text()).trim().split('\n')[0];
+  return $`git log --format=${format} ${root}..HEAD`.cwd(ROOT).text();
+}
+
+test('commit author and committer identities carry no personal email or machine name', async () => {
+  const log = await ours('%an %ae %cn %ce');
+  const hits = [...PATTERNS, ['local hostname', /\.local\b/] as [string, RegExp]].filter(([, re]) => re.test(log)).map(([name]) => name);
+  expect(hits).toEqual([]);
+});
+
+test('no commit subject carries an internal issue number', async () => {
+  expect(await ours('%s')).not.toMatch(/\(#\d+\)/);
+});
+
 test('no commit message carries one either', async () => {
   const log = await $`git log --format=%B`.cwd(ROOT).text();
   const hits = PATTERNS.filter(([, re]) => re.test(log)).map(([name]) => name);

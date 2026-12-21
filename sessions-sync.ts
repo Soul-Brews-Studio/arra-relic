@@ -8,6 +8,8 @@ import type { Run } from './state.ts';
 
 const BATCH = 25;
 const MAX_FAILS = 3;
+/** relic5 filters last_ts >= since: a hub that gets a machine's push late would otherwise be skipped for good. Puts are idempotent. */
+export const LOOKBACK_MS = 48 * 3600_000;
 type Outcome = 'created' | 'updated' | 'unchanged' | 'refused' | 'invalid' | 'transient' | 'stuck';
 const FINAL = new Set<Outcome>(['created', 'updated', 'unchanged', 'refused', 'invalid', 'stuck']);
 type FoundFiles = NonNullable<HostTracePut['foundFiles']>;
@@ -21,7 +23,7 @@ export async function syncSessions(run: Run) {
 
   const stored = st.watermark();
   const storedMs = stored ? Date.parse(stored) : NaN;
-  const since = input.since ?? (Number.isFinite(storedMs) ? storedMs : null);
+  const since = input.since ?? (Number.isFinite(storedMs) ? storedMs - LOOKBACK_MS : null);
   const overrideAhead = input.since !== undefined && Number.isFinite(storedMs) && input.since > storedMs;
   const { sessions, window } = await relic.sessions(since, input.until ?? null);
 
@@ -133,7 +135,7 @@ async function predict(run: Run, puts: Array<{ s: RelicSession; put: HostTracePu
   const me = `plugin:${run.host.plugin.name}`;
   for (let i = 0; i < puts.length; i += 500) {
     const chunk = puts.slice(i, i + 500).map((p) => p.put.sessionId);
-    for (const r of (await run.host.traces!.list!({ sessionIds: chunk, limit: 500 })).traces) if (r.sessionId) rows.set(r.sessionId, r);
+    for (const r of (await run.host.traces!.list!({ sessionIds: chunk, mine: false, limit: 500 })).traces) if (r.sessionId) rows.set(r.sessionId, r);
   }
   for (const { put } of puts) {
     const r = rows.get(put.sessionId);

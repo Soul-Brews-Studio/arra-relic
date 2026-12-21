@@ -1,7 +1,6 @@
 import { afterEach, expect, test } from 'bun:test';
 import { rig, type Rig } from '../_ctx.ts';
-import { session } from '../_fixtures.ts';
- import { status as statusRoute, syncSessionsRoute } from '../../index.ts';
+import { status as statusRoute, syncSessionsRoute } from '../../index.ts';
 
 let r: Rig;
 afterEach(() => r.stop());

@@ -4,7 +4,7 @@ import { conflict, upstream } from './errors.ts';
 
 /** What this plugin keeps of a relic5 reply: narrow types, unknown fields dropped, missing ones null. */
 export interface RelicSession { uuid: string; repo: string | null; source: string; tier: string; startedAt: string | null; endedAt: string | null; events: number }
-export interface SessionDetail { title: string | null; repo: string | null; subagents: number }
+export interface SessionDetail { uuid: string | null; title: string | null; repo: string | null; subagents: number }
 export interface MemoryNote { uid: string; ts: string; type: string; project: string; title: string; description: string }
 export interface ShownNote { file: string | null; body: string }
 export interface SessionWindow { since: string | null; until: string | null }
@@ -33,10 +33,12 @@ export function relic5(cfg: Settings, clock: Clock, signal: AbortSignal) {
     const q = Object.entries(params).filter(([, v]) => v !== undefined && v !== '')
       .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&');
     const fail = () => upstream(`relic5 ${path} failed`);
+    const budget = clock.timeoutFor(cfg.requestTimeoutMs);
+    if (budget <= 0) throw fail();
     let res: Response;
     try {
       res = await fetch(`${cfg.relicUrl}${path}${q ? `?${q}` : ''}`, {
-        signal: AbortSignal.any([signal, AbortSignal.timeout(clock.timeoutFor(cfg.requestTimeoutMs))]),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(budget)]),
         redirect: 'error',
       });
     } catch { throw fail(); }
@@ -78,6 +80,7 @@ export function relic5(cfg: Settings, clock: Clock, signal: AbortSignal) {
       let hi = until ?? null;
       let narrowed = 0;
       for (let calls = 1; ; calls++) {
+        if (calls > 1 && !clock.canStart()) throw upstream('relic5 /api/sessions failed');
         const d = await get('/api/sessions', {
           repo: cfg.repoMark, limit: PAGE, since: lo === null ? undefined : iso(lo), until: hi === null ? undefined : iso(hi),
           home: cfg.sessionHome || undefined,
@@ -99,8 +102,8 @@ export function relic5(cfg: Settings, clock: Clock, signal: AbortSignal) {
 
     async session(id: string): Promise<SessionDetail> {
       const d = await get('/api/session', { id });
-      if (!isObj(d)) return { title: null, repo: null, subagents: 0 };
-      return { title: text(d.title), repo: text(d.repo), subagents: Array.isArray(d.subagents) ? d.subagents.length : 0 };
+      if (!isObj(d)) return { uuid: null, title: null, repo: null, subagents: 0 };
+      return { uuid: text(d.uuid), title: text(d.title), repo: text(d.repo), subagents: Array.isArray(d.subagents) ? d.subagents.length : 0 };
     },
 
     /** files_edited only: path -> edit count. Everything else the recap holds is dropped here. */
