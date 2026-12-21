@@ -16,6 +16,8 @@ export interface Settings {
   sessionHome: string;
   syncLimit: number;
   adoptLimit: number;
+  /** adopt also moves a sibling repo's legacy traces (repo key merely contains repoKey); sync never reads them */
+  adoptRelated: boolean;
   /** ms, clamped to now - 1000; null while the setting is empty */
   adoptBefore: number | null;
   memory: boolean;
@@ -89,6 +91,7 @@ export function readConfig(ctx: PluginHandlerContext): Settings {
     countSubagents: bool(raw, 'countSubagents', true),
     syncLimit: int(raw, 'syncLimit', 100, 1, 200),
     adoptLimit: int(raw, 'adoptLimit', 200, 1, 500),
+    adoptRelated: bool(raw, 'adoptRelated', false),
     memoryProjects: list(str(raw, 'memoryProjects', 'Soul-Brews-Studio-arra-oracle-v3', 500)),
     memoryExclude: list(str(raw, 'memoryExclude', '', 2000)),
     memoryVectors: bool(raw, 'memoryVectors', false),

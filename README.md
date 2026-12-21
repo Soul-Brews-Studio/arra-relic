@@ -89,7 +89,7 @@ server with `ORACLE_TENANT_TOKEN` set and call it with `tenant: "<the space>"` a
 
 One call fits the route's 120 s: nothing new starts after 75 s, and the call says `stoppedEarly` and leaves `remaining`.
 
-## Settings (19)
+## Settings (20)
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -97,7 +97,7 @@ One call fits the route's 120 s: nothing new starts after 75 s, and the call say
 | `relicUrl` | loopback, port 8795 | relic5 hub base URL. Loopback only, unless `ARRA_RELIC_ALLOW_TAILNET=1` also allows a tailnet address. No credentials, path or query. |
 | `requestTimeoutMs` | 20000 | Timeout of one relic5 request (1000 to 60000). |
 | `traceProject` | the arra repo | Project name stored on traces and documents. |
-| `repoKey` | the arra repo key | Lower-case text a relic5 repo key must contain to count as ours. |
+| `repoKey` | the arra repo key | A relic5 repo key counts as ours when it ends with this, or with this plus `-wt-…`, `-agents-…` or `--claude-worktrees-…` (exact; a sibling such as `<repo>-oracle` is not ours). |
 | `repoMark` | the arra repo name | Repo name used to filter the session list and to shorten file paths. |
 | `titleFallback` | `session {id8} · {date}` | Trace title when a session has no custom title. |
 | `keepFoundFiles` | `true` | Store a session's edited files (repo-relative) on its trace. |
@@ -105,6 +105,7 @@ One call fits the route's 120 s: nothing new starts after 75 s, and the call say
 | `sessionHome` | empty | Optional relic5 home filter; empty = all. |
 | `syncLimit` | 100 | Sessions per sync call (1 to 200). |
 | `adoptLimit` | 200 | Sessions per adopt call (1 to 500). |
+| `adoptRelated` | `false` | Adopt also moves a sibling repo's legacy session traces (repo key merely contains `repoKey`, such as `<repo>-oracle`) out of default. Sync never reads a sibling repo. |
 | `adoptBefore` | empty | ISO time. Required for adopt apply. A future value is clamped to now. |
 | `memory` | `true` | Bring memory notes in. |
 | `memoryProjects` | the arra project | Comma list of relic5 memory projects (exact match). |

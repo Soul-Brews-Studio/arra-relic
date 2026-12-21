@@ -8,14 +8,24 @@ const TITLE_MAX = 500;
 const FILES_MAX = 500;
 type FoundFile = NonNullable<HostTracePut['foundFiles']>[number];
 
-/** Our repo only: its checkout, worktrees and agent checkouts; not another repo's worktree that shares the name. */
-export const isOurs = (s: { repo: string | null }, cfg: Pick<Settings, 'repoKey'>): boolean => (s.repo ?? '').toLowerCase().includes(cfg.repoKey);
-
-/** Claude main sessions of our repo that have events and a start. Codex and subagent rows are out. */
-export const eligible = (s: RelicSession, cfg: Pick<Settings, 'repoKey'>): boolean =>
-  isOurs(s, cfg) && s.source === 'claude' && s.tier === 'main' && s.events > 0 && s.startedAt != null;
-
 const escape = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+type RepoMatch = (s: { repo: string | null }, cfg: Pick<Settings, 'repoKey'>) => boolean;
+
+/**
+ * Our repo only, matched exactly: its checkout, and its worktrees and agent checkouts (relic5 keys ending
+ * `<repoKey>`, `<repoKey>-wt-…`, `<repoKey>-agents-…`, `<repoKey>--claude-worktrees-…`). A sibling repo whose name
+ * starts with ours (`<repoKey>-oracle`, `<repoKey>-haos`, and their agents) is not ours.
+ */
+export const isOurs: RepoMatch = (s, cfg) =>
+  new RegExp(`(?:^|-)${escape(cfg.repoKey)}(?:-(?:wt|agents|-claude-worktrees)-.+)?$`).test((s.repo ?? '').toLowerCase());
+
+/** Ours or a sibling repo that shares our name (the older tool's rule). Only adopt uses it, and only with adoptRelated. */
+export const isRelated: RepoMatch = (s, cfg) => (s.repo ?? '').toLowerCase().includes(cfg.repoKey);
+
+/** Claude main sessions that have events and a start, of our repo (or of `match`). Codex and subagent rows are out. */
+export const eligible = (s: RelicSession, cfg: Pick<Settings, 'repoKey'>, match: RepoMatch = isOurs): boolean =>
+  match(s, cfg) && s.source === 'claude' && s.tier === 'main' && s.events > 0 && s.startedAt != null;
 
 /** Any machine's checkout -> one name (`src/a.ts`); a sibling repo keeps its name; outside a checkout -> null. */
 export function repoRelative(path: string, cfg: Pick<Settings, 'repoKey' | 'repoMark'>): string | null {

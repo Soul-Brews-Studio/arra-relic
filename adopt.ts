@@ -2,7 +2,7 @@ import { bad, conflict } from './errors.ts';
 import { pool } from './pool.ts';
 import { oneLine, redact } from './redact.ts';
 import { parseTs, type RelicSession } from './relic5.ts';
-import { SESSION_ID_RE, eligible, isOurs, sortAscending, titleOf } from './sessions-map.ts';
+import { SESSION_ID_RE, eligible, isOurs, isRelated, sortAscending, titleOf } from './sessions-map.ts';
 import type { Run } from './state.ts';
 
 const BATCH = 200;
@@ -33,13 +33,14 @@ export async function adopt(run: Run) {
   const state = st.adopt();
   const explicit = input.sessionIds ? new Set(input.sessionIds) : null;
 
-  // candidates
+  // candidates: our repo, or with adoptRelated also a sibling repo's legacy traces (they leave default too)
+  const match = cfg.adoptRelated ? isRelated : isOurs;
   const refused: Array<{ sessionId: string; reason: string }> = [];
   let list: RelicSession[];
   if (explicit) {
     list = [...explicit].map((uuid) => ({ uuid, repo: null, source: 'claude', tier: 'main', startedAt: null, endedAt: null, events: 1 }));
   } else {
-    list = sortAscending((await walk(run)).filter((s) => eligible(s, cfg)));
+    list = sortAscending((await walk(run)).filter((s) => eligible(s, cfg, match)));
   }
   const candidates = list.length;
   for (const s of [...list]) {
@@ -61,7 +62,7 @@ export async function adopt(run: Run) {
   const items: Array<{ sessionId: string; query: string }> = [];
   const startedAt = new Map<string, number>();
   for (const d of read.done) {
-    if (explicit && (!isOurs(d.value, cfg) || (d.value.uuid !== null && d.value.uuid !== d.item.uuid))) { refused.push({ sessionId: d.item.uuid, reason: 'not-ours' }); continue; }
+    if (explicit && (!match(d.value, cfg) || (d.value.uuid !== null && d.value.uuid !== d.item.uuid))) { refused.push({ sessionId: d.item.uuid, reason: 'not-ours' }); continue; }
     items.push({ sessionId: d.item.uuid, query: titleOf(d.value, d.item, cfg) });
     startedAt.set(d.item.uuid, parseTs(d.item.startedAt));
   }
