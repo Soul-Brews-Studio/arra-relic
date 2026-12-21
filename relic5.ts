@@ -94,7 +94,7 @@ export function relic5(cfg: Settings, clock: Clock, signal: AbortSignal) {
         }
         lo ??= ARCHIVE_FLOOR;
         const top = hi ?? Date.now();
-        if (narrowed >= MAX_NARROW || top - lo < 1000) throw conflict(`more than ${PAGE} sessions in the narrowest window from ${iso(lo)}: pass a later since`);
+        if (narrowed >= MAX_NARROW || top - lo < 1000) throw conflict(`more than ${PAGE} sessions in the narrowest window from ${iso(lo)}: pass an until to sync it one window at a time`);
         narrowed++;
         hi = lo + Math.floor((top - lo) / 2);
       }

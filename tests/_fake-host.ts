@@ -126,12 +126,15 @@ export class FakeHost {
     },
   };
 
+  /** error strings the next documents.put reports in `errors` (host text the plugin must not echo) */
+  docPutErrors: string[] = [];
+
   readonly documentsApi = {
     put: async (docs: HostPutDoc[], opts?: { vectors?: boolean }): Promise<HostPutResult> => {
       this.calls.push('documents.put');
       this.putDocCalls.push({ docs: JSON.parse(JSON.stringify(docs)), opts });
       if (this.failDocPut > 0) { this.failDocPut--; throw new Error('db is busy'); }
-      const out: HostPutResult = { ids: [], refused: [], superseded: [], jobs: 0, errors: [] };
+      const out: HostPutResult = { ids: [], refused: [], superseded: [], jobs: 0, errors: [...this.docPutErrors] };
       const inCall = new Set<string>();
       for (const d of docs) {
         if (d.supersedes) {
