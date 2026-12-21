@@ -6,10 +6,10 @@ import { FakeHost } from '../_fake-host.ts';
 type Prop = { type: string; description: string };
 const schema = manifest.configSchema as { properties: Record<string, Prop>; additionalProperties: boolean };
 
-test('19 keys, each with a type and a description, and the defaults satisfy their own schema', () => {
+test('20 keys, each with a type and a description, and the defaults satisfy their own schema', () => {
   const config = manifest.config as Record<string, unknown>;
   expect(Object.keys(config).sort()).toEqual(Object.keys(schema.properties).sort());
-  expect(Object.keys(config)).toHaveLength(19);
+  expect(Object.keys(config)).toHaveLength(20);
   expect(schema.additionalProperties).toBe(false);
   const typeOf = (v: unknown) => (typeof v === 'number' ? 'integer' : typeof v);
   for (const [key, value] of Object.entries(config)) {

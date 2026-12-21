@@ -27,7 +27,7 @@ const dot = String.raw`\.`;
 export const PATTERNS: Array<[string, RegExp]> = [
   ['concrete tailnet name', new RegExp(String.raw`[A-Za-z0-9-]+${dot}ts${dot}net`)],
   ['tailnet address', new RegExp(String.raw`\b100${dot}\d{1,3}${dot}\d{1,3}${dot}\d{1,3}\b(?!/\d)`)],
-  ['personal email', /[\w.+-]+@(?!(?:users\.noreply\.github\.com|anthropic\.com|example\.(?:com|org))\b)[\w-]+\.[\w.]+/],
+  ['personal email', /(?<![\w.+-])(?!noreply@github\.com\b)[\w.+-]+@(?!(?:users\.noreply\.github\.com|anthropic\.com|example\.(?:com|org))\b)[\w-]+\.[\w.]+/],
   ['home path of a person', /\/(?:Users|home)\/(?!someone\b|\$\{)[A-Za-z][\w.-]*/],
   ['token', /\b(?:ghp_|github_pat_|glpat-|sk-)[A-Za-z0-9_-]{16,}/],
 ];
@@ -48,3 +48,21 @@ export async function ourCommits(): Promise<string[]> {
 
 /** A cross-link to the public core tracker, as a whole 'Refs Soul-Brews-Studio/arra-oracle-v3#N' line, is kept on purpose. */
 export const CORE_REF_LINE = /^Refs Soul-Brews-Studio\/arra-oracle-v3#\d+$/gm;
+
+/** A maintainer's squash merge on GitHub (committed by GitHub itself): its author line and `(#N)` suffix are GitHub's. */
+export const isMaintainerMerge = (committerName: string, committerEmail: string): boolean =>
+  committerName === 'GitHub' && committerEmail === 'noreply@github.com';
+
+/** Issue numbers in a subject; a maintainer merge may end with the PR number GitHub appends (` (#N)`), nothing else. */
+export const subjectIssueNumbers = (subject: string, merge: boolean): string[] =>
+  (merge ? subject.replace(/ \(#\d+\)$/, '') : subject).match(/\(#\d+\)/g) ?? [];
+
+/** Every commit after the initial one with its subject and identities, split on a unit separator. */
+export async function commitLines(): Promise<Array<{ sha: string; subject: string; author: string; committer: string; merge: boolean }>> {
+  const root = (await $`git rev-list --max-parents=0 HEAD`.cwd(ROOT).text()).trim().split('\n')[0];
+  const out = await $`git log --format=${'%H%x1f%s%x1f%an %ae%x1f%cn%x1f%ce'} ${root}..HEAD`.cwd(ROOT).text();
+  return out.split('\n').filter(Boolean).map((l) => {
+    const [sha, subject, author, cn, ce] = l.split('\x1f');
+    return { sha, subject, author, committer: `${cn} ${ce}`, merge: isMaintainerMerge(cn, ce) };
+  });
+}

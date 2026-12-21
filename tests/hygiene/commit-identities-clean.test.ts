@@ -1,11 +1,10 @@
-import { $ } from 'bun';
 import { expect, test } from 'bun:test';
-import { ROOT } from './_files.ts';
-import { ourCommits, violations } from './_patterns.ts';
+import { commitLines, violations } from './_patterns.ts';
 
+/** A maintainer merge is authored by whoever merged on GitHub, so only its committer (GitHub) is checked. */
 test('commit author and committer identities carry no personal email or machine name', async () => {
-  const root = (await $`git rev-list --max-parents=0 HEAD`.cwd(ROOT).text()).trim().split('\n')[0];
-  const log = await $`git log --format=${'%an %ae %cn %ce'} ${root}..HEAD`.cwd(ROOT).text();
+  const commits = await commitLines();
+  const log = commits.map((c) => (c.merge ? c.committer : `${c.author} ${c.committer}`)).join('\n');
   expect([...violations(log), ...(/\.local\b/.test(log) ? ['local hostname'] : [])]).toEqual([]);
-  expect((await ourCommits()).length).toBeGreaterThan(0);
+  expect(commits.length).toBeGreaterThan(0);
 });

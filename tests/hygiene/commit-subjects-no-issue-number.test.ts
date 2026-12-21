@@ -1,8 +1,7 @@
-import { $ } from 'bun';
 import { expect, test } from 'bun:test';
-import { ROOT } from './_files.ts';
+import { commitLines, subjectIssueNumbers } from './_patterns.ts';
 
-test('no commit subject carries an internal issue number', async () => {
-  const root = (await $`git rev-list --max-parents=0 HEAD`.cwd(ROOT).text()).trim().split('\n')[0];
-  expect(await $`git log --format=%s ${root}..HEAD`.cwd(ROOT).text()).not.toMatch(/\(#\d+\)/);
+test('no commit subject carries an internal issue number (a maintainer merge may end with its PR number)', async () => {
+  const hits = (await commitLines()).flatMap((c) => subjectIssueNumbers(c.subject, c.merge).map((n) => `${c.sha.slice(0, 7)}: ${n}`));
+  expect(hits).toEqual([]);
 });

@@ -31,6 +31,7 @@
     "sessionHome": "",
     "syncLimit": 100,
     "adoptLimit": 200,
+    "adoptRelated": false,
     "adoptBefore": "",
     "memory": true,
     "memoryProjects": "Soul-Brews-Studio-arra-oracle-v3",
@@ -90,6 +91,10 @@
       "adoptLimit": {
         "type": "integer",
         "description": "Sessions per adopt call (1 to 500)."
+      },
+      "adoptRelated": {
+        "type": "boolean",
+        "description": "Adopt also moves a sibling repo's legacy session traces (its repo key merely contains repoKey, e.g. <repo>-oracle) out of default. Sync never reads a sibling repo."
       },
       "adoptBefore": {
         "type": "string",
