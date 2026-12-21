@@ -26,12 +26,14 @@ export async function syncSessions(run: Run) {
   const since = input.since ?? (Number.isFinite(storedMs) ? storedMs - LOOKBACK_MS : null);
   const overrideAhead = input.since !== undefined && Number.isFinite(storedMs) && input.since > storedMs;
   let { sessions, window } = await relic.sessions(since, input.until ?? null);
-  // more than a page inside the 48 h lookback: relic5 narrowed it, so part of it would go unread. Never hide that:
-  // drop the lookback for this call, read forward from the watermark, and say so (lookbackSkipped) in the result.
+  // relic5 narrowed the lookback (more than a page) and the narrowed window stops at or before the watermark: part of the
+  // overlap went unread. Never hide that: report lookbackSkipped, and read forward from the watermark when the caller's
+  // range goes past it, so the call still makes progress. A narrowed window that ends after the watermark read it all.
   const lookback = input.since === undefined && Number.isFinite(storedMs);
-  const narrowed = lookback && window.until !== null && (input.until === undefined || Date.parse(window.until) < input.until);
-  const lookbackSkipped = narrowed && (input.until === undefined || input.until > storedMs);
-  if (lookbackSkipped) ({ sessions, window } = await relic.sessions(storedMs, input.until ?? null));
+  const end = input.until ?? Infinity;
+  const narrowed = window.until !== null && Date.parse(window.until) < end;
+  const lookbackSkipped = lookback && narrowed && Date.parse(window.until as string) <= storedMs;
+  if (lookbackSkipped && end > storedMs) ({ sessions, window } = await relic.sessions(storedMs, input.until ?? null));
 
   const refusedIds = new Set(adopt.refused.map((r) => r.sessionId));
   const suspicious = new Set(adopt.suspiciousMissing);

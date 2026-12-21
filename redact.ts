@@ -2,7 +2,7 @@
 const RULES: Array<[RegExp, string]> = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[key]'],
   [/\b\w{1,20}:\/\/[^/\s:@]{1,100}:[^/\s@]{1,200}@/g, '[userinfo]@'],
-  [/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [token]'],
+  [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/gi, '$1 [token]'],
   [/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, '[token]'],
   [/\bgh[pousr]_[A-Za-z0-9]{20,}/g, '[token]'],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, '[token]'],
@@ -16,7 +16,7 @@ const RULES: Array<[RegExp, string]> = [
   [/[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/g, '[email]'],
   [/\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+\b/g, '[addr]'],
   [/[\w-]{1,63}\.ts\.net\b/g, '[host]'],
-  [/\/(?:Users|home)\/[^/\s]+\//g, '~/'],
+  [/\/(?:Users|home)\/[^/\s]+(?:\/|(?=\s|$))/g, '~/'],
 ];
 
 export function redact(text: string): string {

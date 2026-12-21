@@ -100,6 +100,7 @@ export async function syncMemory(run: Run) {
         try {
           const res = await host.documents!.put!([p.doc], opts);
           if (wasRefused(res.refused, p.id, host.plugin.name)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
+          for (const _ of res.errors ?? []) errors.push('host reported an error');
         } catch { fail(p, 'put failed'); }
       }
     }

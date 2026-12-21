@@ -45,3 +45,6 @@ export async function ourCommits(): Promise<string[]> {
   const root = (await $`git rev-list --max-parents=0 HEAD`.cwd(ROOT).text()).trim().split('\n')[0];
   return (await $`git rev-list ${root}..HEAD`.cwd(ROOT).text()).split('\n').filter(Boolean);
 }
+
+/** A cross-link to the public core tracker, as a whole 'Refs Soul-Brews-Studio/arra-oracle-v3#N' line, is kept on purpose. */
+export const CORE_REF_LINE = /^Refs Soul-Brews-Studio\/arra-oracle-v3#\d+$/gm;
