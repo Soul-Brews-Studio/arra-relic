@@ -1,0 +1,215 @@
+{
+  "name": "relic",
+  "version": "0.1.0",
+  "entry": "./index.ts",
+  "sdk": "^0.3.0",
+  "tier": "extra",
+  "enabled": false,
+  "description": "relic5 sessions as traces and memory notes as documents, in one private space. Nothing is deleted.",
+  "host": {
+    "needs": [
+      "tenant",
+      "settings",
+      "traces",
+      "traces.put",
+      "traces.list",
+      "traces.adopt",
+      "documents",
+      "documents.put"
+    ]
+  },
+  "config": {
+    "space": "relic",
+    "relicUrl": "http://127.0.0.1:8795",
+    "requestTimeoutMs": 20000,
+    "traceProject": "github.com/soul-brews-studio/arra-oracle-v3",
+    "repoKey": "soul-brews-studio-arra-oracle-v3",
+    "repoMark": "arra-oracle-v3",
+    "titleFallback": "session {id8} · {date}",
+    "keepFoundFiles": true,
+    "countSubagents": true,
+    "sessionHome": "",
+    "syncLimit": 100,
+    "adoptLimit": 200,
+    "adoptBefore": "",
+    "memory": true,
+    "memoryProjects": "Soul-Brews-Studio-arra-oracle-v3",
+    "memoryTypes": "feedback,project,reference",
+    "memoryExclude": "",
+    "memoryVectors": false,
+    "memoryLimit": 100
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "space": {
+        "type": "string",
+        "description": "The private space everything goes into. It must be listed in ORACLE_PRIVATE_SPACES and equal ARRA_RELIC_SPACE."
+      },
+      "relicUrl": {
+        "type": "string",
+        "description": "relic5 hub base URL. Loopback only, unless ARRA_RELIC_ALLOW_TAILNET=1 also allows a tailnet address."
+      },
+      "requestTimeoutMs": {
+        "type": "integer",
+        "description": "Timeout of one relic5 request, ms (1000 to 60000)."
+      },
+      "traceProject": {
+        "type": "string",
+        "description": "Project name stored on traces and documents."
+      },
+      "repoKey": {
+        "type": "string",
+        "description": "Lower-case text a relic5 repo key must contain to count as ours."
+      },
+      "repoMark": {
+        "type": "string",
+        "description": "Repo name used to filter the relic5 session list and to shorten file paths."
+      },
+      "titleFallback": {
+        "type": "string",
+        "description": "Trace title when a session has no custom title. {id8} = first 8 characters of the id, {date} = start day."
+      },
+      "keepFoundFiles": {
+        "type": "boolean",
+        "description": "Store the edited files of a session on its trace."
+      },
+      "countSubagents": {
+        "type": "boolean",
+        "description": "Count a session's subagents in the trace's agent count."
+      },
+      "sessionHome": {
+        "type": "string",
+        "description": "Optional relic5 home filter (whose .claude); empty = all."
+      },
+      "syncLimit": {
+        "type": "integer",
+        "description": "Sessions per sync call (1 to 200)."
+      },
+      "adoptLimit": {
+        "type": "integer",
+        "description": "Sessions per adopt call (1 to 500)."
+      },
+      "adoptBefore": {
+        "type": "string",
+        "description": "ISO time: only legacy traces last written before it are adopted. Required for adopt apply."
+      },
+      "memory": {
+        "type": "boolean",
+        "description": "Bring relic5 memory notes in as documents."
+      },
+      "memoryProjects": {
+        "type": "string",
+        "description": "Comma list of relic5 memory projects to bring in (exact match)."
+      },
+      "memoryTypes": {
+        "type": "string",
+        "description": "Comma list of relic5 note types to bring in; user and note are off by default."
+      },
+      "memoryExclude": {
+        "type": "string",
+        "description": "Comma list of relic5 note uids or note filenames never to bring in."
+      },
+      "memoryVectors": {
+        "type": "boolean",
+        "description": "Queue vector embedding for memory documents. Also needs ARRA_RELIC_VECTORS=1. Text may go to the embedding provider and into the shared vector store."
+      },
+      "memoryLimit": {
+        "type": "integer",
+        "description": "Notes per memory sync call (1 to 200)."
+      }
+    }
+  },
+  "mcpTools": [
+    {
+      "name": "oracle_relic",
+      "description": "relic5 -> arra into this plugin's private space only (stdio with ORACLE_TENANT_TOKEN set, tenant=<the space>). action=status|adopt|sync_sessions|sync_memory; dry run unless apply=true; repeat while remaining>0. Nothing is deleted.",
+      "handler": "relic",
+      "group": "relic",
+      "readOnly": false,
+      "remote": false,
+      "timeoutMs": 120000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "status",
+              "adopt",
+              "sync_sessions",
+              "sync_memory"
+            ]
+          },
+          "apply": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "since": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "sessionIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "acceptMissing": {
+            "type": "boolean"
+          },
+          "sample": {
+            "type": "boolean"
+          },
+          "tenant": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  ],
+  "apiRoutes": [
+    {
+      "path": "/api/plugins/relic/status",
+      "methods": [
+        "GET"
+      ],
+      "handler": "status",
+      "timeoutMs": 120000
+    },
+    {
+      "path": "/api/plugins/relic/adopt",
+      "methods": [
+        "POST"
+      ],
+      "handler": "adoptRoute",
+      "timeoutMs": 120000
+    },
+    {
+      "path": "/api/plugins/relic/sessions/sync",
+      "methods": [
+        "POST"
+      ],
+      "handler": "syncSessionsRoute",
+      "timeoutMs": 120000
+    },
+    {
+      "path": "/api/plugins/relic/memory/sync",
+      "methods": [
+        "POST"
+      ],
+      "handler": "syncMemoryRoute",
+      "timeoutMs": 120000
+    }
+  ]
+}

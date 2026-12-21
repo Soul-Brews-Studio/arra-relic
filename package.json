@@ -1,0 +1,16 @@
+{
+  "name": "arra-relic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "arra plugin: relic5 sessions as traces and memory notes as documents, in one private space",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test --isolate",
+    "gate": "tsc --noEmit && bun test --isolate"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.6.0"
+  }
+}
