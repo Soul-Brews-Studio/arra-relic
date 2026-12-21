@@ -34,7 +34,7 @@ export interface HostDb {
 export interface HostTenant {
   /** the active tenant, `default` when there is none: the one to write under */
   id(): string;
-  /** the tenant the request named, or `undefined` when it named none: NOT "every tenant" (no tenant reads the default tenant, #3313); only an allowed all-spaces read has no clause */
+  /** the tenant the request named, or `undefined` when it named none: NOT "every tenant" (no tenant reads the default tenant); only an allowed all-spaces read has no clause */
   current(): string | undefined;
   /** `AND <alias>.tenant_id = ?` for the tenant a read covers (`default` when the request named none); nothing only for an allowed all-spaces read */
   where(alias?: string): { clause: string; params: string[] };
@@ -96,7 +96,7 @@ export interface HostVectorStore {
   queryById(id: string, limit?: number, opts?: { where?: Record<string, string | number> }): Promise<HostVectorHits>;
   addDocuments(documents: HostVectorDocument[]): Promise<void>;
   deleteDocuments(ids: string[]): Promise<void>;
-  /** SDK 0.2.8 (#3185): merge small fragments (LanceDB `optimize()`); needs `host.write: ["vector"]`; call between writes. A store with nothing to compact answers `{ ms: 0, skipped: true }`. */
+  /** SDK 0.2.8: merge small fragments (LanceDB `optimize()`); needs `host.write: ["vector"]`; call between writes. A store with nothing to compact answers `{ ms: 0, skipped: true }`. */
   compact(): Promise<{ before?: number; after?: number; ms: number; skipped?: boolean }>;
 }
 /** Core's configured embedder and vector store. `model` is a key of `models()`; omitted means core's default (`bge-m3`, else the first). */
@@ -169,14 +169,14 @@ export interface HostEvents {
 /** What a plugin shows in `GET /api/health` under `plugins.<name>`: a small JSON object, `status` a word of the plugin's choosing (`ok`, `degraded`, `down`; core adds `unknown`). */
 export interface HostHealthStatus { status: string; error?: string; [detail: string]: unknown }
 export interface HostHealth {
-  /** SDK 0.2.5 (#3159): register the plugin's status (one per plugin; `fn` fast, returns a JSON object of at most 4 KiB). Cached 5 s, first answer waits 250 ms; a throw or timeout is `{ status: 'unknown', error }`. Call in `init`; returns unregister. */
+  /** SDK 0.2.5: register the plugin's status (one per plugin; `fn` fast, returns a JSON object of at most 4 KiB). Cached 5 s, first answer waits 250 ms; a throw or timeout is `{ status: 'unknown', error }`. Call in `init`; returns unregister. */
   contribute(fn: () => unknown | Promise<unknown>): () => void;
 }
 
 /** A value a catalog string can show: `{name}` takes it as it is, `{n:number}` and `{when:date}` format it through `Intl`. */
 export type HostI18nVars = Record<string, string | number | Date | null | undefined>;
 export interface HostI18n {
-  /** SDK 0.2.6 (#3161; needs `i18n`): the plugin's catalog string (plugin.json `i18n`, no `<plugin>.` prefix) in the user's language, falling back to `en`, then `key`. `vars.count` picks the plural form. */
+  /** SDK 0.2.6 (needs `i18n`): the plugin's catalog string (plugin.json `i18n`, no `<plugin>.` prefix) in the user's language, falling back to `en`, then `key`. `vars.count` picks the plural form. */
   t(key: string, vars?: HostI18nVars, locale?: string): string;
   /** The language the user chose in Studio Settings (`en` when none). */
   locale(): string;

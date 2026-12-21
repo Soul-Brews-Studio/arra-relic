@@ -92,7 +92,7 @@ export async function syncMemory(run: Run) {
       for (const p of batch) {
         if (wasRefused(res.refused, p.id, host.plugin.name)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
       }
-      for (const e of res.errors ?? []) errors.push(oneLine(redact(String(e)), 120));
+      for (const _ of res.errors ?? []) errors.push('host reported an error');
       st.setSeen([...seen]);
     } catch {
       for (const p of batch) {
@@ -100,7 +100,7 @@ export async function syncMemory(run: Run) {
         try {
           const res = await host.documents!.put!([p.doc], opts);
           if (wasRefused(res.refused, p.id, host.plugin.name)) { refusedN++; fail(p, 'refused: not this plugin\'s head or already superseded'); } else accept(p);
-        } catch (e) { fail(p, e instanceof Error ? e.message : 'put failed'); }
+        } catch { fail(p, 'put failed'); }
       }
     }
   }

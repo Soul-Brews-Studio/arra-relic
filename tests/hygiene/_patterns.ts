@@ -4,7 +4,7 @@ import { ROOT } from './_files.ts';
 
 // The repository is public. These shapes must appear nowhere: not in a file, not in a commit message.
 // Internal names are not spelled here: a word is banned by its sha256 (lower case, whole word), so this file does not
-// carry what it forbids. Extra words can be added per machine with ARRA_RELIC_BANNED=word,word without touching the repo.
+// carry what it forbids. A short word's hash can be brute-forced, so this is a tripwire, not secrecy: real non-disclosure is the env list. Extra words can be added per machine with ARRA_RELIC_BANNED=word,word without touching the repo.
 const BANNED_SHA256 = new Set([
   'b5f2031eb62e37c6d38287b38f83afeaed2665f0424eb3c29c1a38a596a13d57',
   'e341fcc488934e2578956254b5b7de15bdcc07eca1ae5d9877aeaaae523e6e19',

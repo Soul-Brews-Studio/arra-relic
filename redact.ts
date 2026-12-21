@@ -25,7 +25,7 @@ export function redact(text: string): string {
   return out;
 }
 
-/** A path for a stored file list: redacted, backslashes and control characters out. */
+/** A path for a stored file list: redacted, control characters out (backslashes stay). */
 export function redactPath(path: string): string {
   // eslint-disable-next-line no-control-regex
   return redact(path).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 1000);

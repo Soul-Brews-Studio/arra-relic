@@ -25,7 +25,16 @@ export async function syncSessions(run: Run) {
   const storedMs = stored ? Date.parse(stored) : NaN;
   const since = input.since ?? (Number.isFinite(storedMs) ? storedMs - LOOKBACK_MS : null);
   const overrideAhead = input.since !== undefined && Number.isFinite(storedMs) && input.since > storedMs;
-  const { sessions, window } = await relic.sessions(since, input.until ?? null);
+  let { sessions, window } = await relic.sessions(since, input.until ?? null);
+  // a lookback window narrowed to end at or before the watermark holds only settled rows and cannot move it: read forward from the watermark too
+  const stalled = input.since === undefined && Number.isFinite(storedMs) && window.until !== null && Date.parse(window.until) <= storedMs
+    && (input.until === undefined || input.until > storedMs);
+  if (stalled) {
+    const fwd = await relic.sessions(storedMs, input.until ?? null);
+    const seenIds = new Set(sessions.map((s) => s.uuid));
+    sessions = [...sessions, ...fwd.sessions.filter((s) => !seenIds.has(s.uuid))];
+    window = fwd.window;
+  }
 
   const refusedIds = new Set(adopt.refused.map((r) => r.sessionId));
   const suspicious = new Set(adopt.suspiciousMissing);
