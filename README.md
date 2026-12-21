@@ -82,7 +82,7 @@ server with `ORACLE_TENANT_TOKEN` set and call it with `tenant: "<the space>"` a
   session trace of the same id and project, written before `adoptBefore`, can be moved too. Only a full run (no `sessionIds`)
   can mark adopt done.
 - **sync_sessions**: Claude main sessions of the configured repo, oldest first, written as traces in batches of 25. A
-  watermark makes the next call start where this one stopped, re-reading the last 48 hours so a late-indexed session is not missed. A session that fails three calls in a row is set aside (`stuck`).
+  watermark makes the next call start where this one stopped, re-reading the last 48 hours so a late-indexed session is not missed. Sessions in that overlap that are already in the space are skipped before `limit` applies (`skippedSettled`), so repeated calls always reach newer sessions. A session that fails three calls in a row is set aside (`stuck`).
 - **sync_memory**: notes of the configured projects and types. User and note types are off by default. Each note is keyed by
   project and file name; a rewrite supersedes the previous version.
 

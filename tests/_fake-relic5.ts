@@ -9,7 +9,7 @@ export interface FakeRelic5 {
   shows: Record<string, { path: string; text: string }>;
   /** every request as `path?query`; the empty log proves nothing was called */
   log: string[];
-  mode: 'ok' | 'redirect' | 'oversize' | 'html';
+  mode: 'ok' | 'redirect' | 'oversize' | 'html' | 'error-json';
   failSession: Set<string>;
   /** relic5 resolves /api/session?id= by prefix: id -> the uuid it answers with */
   resolveTo: Record<string, string>;
@@ -33,6 +33,7 @@ export function startRelic5(): FakeRelic5 {
       me.onRequest?.(u.pathname);
       if (me.mode === 'redirect' && u.pathname !== '/api/status') return new Response(null, { status: 302, headers: { location: '/api/status' } });
       if (me.mode === 'oversize') return new Response(`{"total":0,"sessions":[],"pad":"${'a'.repeat(33 * 1024 * 1024)}"}`, { headers: { 'content-type': 'application/json' } });
+      if (me.mode === 'error-json') return new Response('{"total":0,"sessions":[]}', { status: 500, headers: { 'content-type': 'application/json' } });
       if (me.mode === 'html') return new Response('{"total":0,"sessions":[]}', { headers: { 'content-type': 'text/plain' } });
       const q = (k: string) => u.searchParams.get(k);
       switch (u.pathname) {

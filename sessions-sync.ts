@@ -31,12 +31,17 @@ export async function syncSessions(run: Run) {
   const suspicious = new Set(adopt.suspiciousMissing);
   const stuckIds = new Set(st.stuck());
   let skippedAdoptRefused = 0, skippedSuspicious = 0;
-  const pending: RelicSession[] = [];
+  const candidates: RelicSession[] = [];
+  const outcome = new Map<string, Outcome>();
   for (const s of sessions.filter((x) => eligible(x, cfg))) {
     if (refusedIds.has(s.uuid)) skippedAdoptRefused++;
     else if (suspicious.has(s.uuid) && !adopt.missingAccepted) skippedSuspicious++;
-    else if (!stuckIds.has(s.uuid)) pending.push(s);
+    else if (stuckIds.has(s.uuid)) continue;
+    else if (!SESSION_ID_RE.test(s.uuid)) outcome.set(s.uuid, 'invalid'); // never writable: must not take a limit slot on every call
+    else candidates.push(s);
   }
+  const pending = Number.isFinite(storedMs) ? await withoutSettled(run, candidates, storedMs) : candidates;
+  const skippedSettled = candidates.length - pending.length;
   const ordered = sortAscending(pending);
   const take = ordered.slice(0, Math.min(input.limit ?? cfg.syncLimit, 200));
   const undated = take.filter((s) => !Number.isFinite(sortTime(s))).length;
@@ -48,7 +53,6 @@ export async function syncSessions(run: Run) {
     return { detail, files };
   }, { signal, startDeadline: clock.canStart });
   const loaded = new Map(read.done.map((d) => [d.item.uuid, d.value]));
-  const outcome = new Map<string, Outcome>();
   const relicFailed: string[] = [];
   const fails = st.fails();
   const stuck = new Set(stuckIds);
@@ -64,7 +68,6 @@ export async function syncSessions(run: Run) {
   for (const s of take) {
     const got = loaded.get(s.uuid);
     if (!got) continue;
-    if (!SESSION_ID_RE.test(s.uuid)) { outcome.set(s.uuid, 'invalid'); continue; }
     puts.push({ s, put: sessionToPut(s, got.detail as SessionDetail, got.files as FoundFiles | null, cfg) });
   }
 
@@ -101,14 +104,31 @@ export async function syncSessions(run: Run) {
   const count = (o: Outcome) => [...outcome.values()].filter((v) => v === o).length;
   const created = count('created'), updated = count('updated'), unchanged = count('unchanged'), refused = count('refused'), invalid = count('invalid');
   if (!dryRun) st.setLastSync({ at: new Date().toISOString(), created, updated, unchanged, refused, invalid });
-  const finals = [...outcome.values()].filter((o) => FINAL.has(o)).length;
+  const finals = take.filter((s) => FINAL.has(outcome.get(s.uuid) as Outcome)).length;
   return {
     ok: true as const, dryRun, found: sessions.length, considered: take.length, created, updated, unchanged, refused, invalid,
-    skippedAdoptRefused, skippedSuspicious, relicFailed, stuck: [...stuck], undated,
+    skippedAdoptRefused, skippedSuspicious, skippedSettled, relicFailed, stuck: [...stuck], undated,
     remaining: ordered.length - finals, watermark: dryRun ? stored : advanced, window,
     ...(stoppedEarly ? { stoppedEarly: true } : {}),
     ...(dryRun && input.sample ? { sample: puts.slice(0, 5).map((p) => oneLine(redact(p.put.query), 120)) } : {}),
   };
+}
+
+/**
+ * The read starts LOOKBACK_MS before the watermark so a late-indexed session is seen. A row at or before the watermark
+ * that is already in the space (ours, or someone else's: a put would be refused) is settled and must not use a limit slot,
+ * else the same oldest rows fill every call and the watermark never moves. Rows after the watermark always stay.
+ */
+async function withoutSettled(run: Run, rows: RelicSession[], watermark: number): Promise<RelicSession[]> {
+  const old = rows.filter((s) => !(sortTime(s) > watermark));
+  if (old.length === 0) return rows;
+  const present = new Set<string>();
+  for (let i = 0; i < old.length; i += 500) {
+    const ids = old.slice(i, i + 500).map((s) => s.uuid);
+    for (const r of (await run.host.traces!.list!({ sessionIds: ids, mine: false, limit: 500 })).traces) if (r.sessionId) present.add(r.sessionId);
+  }
+  const oldIds = new Set(old.map((s) => s.uuid));
+  return rows.filter((s) => !(oldIds.has(s.uuid) && present.has(s.uuid)));
 }
 
 /** Apply one batch; on a throw retry one by one. A validation throw is final (invalid), any other is transient. */

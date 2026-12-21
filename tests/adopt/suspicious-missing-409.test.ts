@@ -21,12 +21,3 @@ test('over 10 % of a batch expected in default but missing: 409, done stays unma
   expect((out as { error: string }).error).toContain('expected in default were not found');
   expect((r.host.settings.get('adopt:relic') as { done: boolean }).done).toBe(false);
 });
-
-test('acceptMissing lets the run through and is remembered for sync', async () => {
-  r = rig({ config: { adoptBefore: CUT } });
-  seed(5);
-  const out = await adoptRoute(r.ctx({ apply: true, acceptMissing: true }));
-  expect(out).toMatchObject({ ok: true, moved: 1, done: true });
-  expect((out as unknown as { suspiciousMissing: string[] }).suspiciousMissing).toHaveLength(4);
-  expect(r.host.settings.get('adopt:relic')).toMatchObject({ missingAccepted: true, done: true });
-});

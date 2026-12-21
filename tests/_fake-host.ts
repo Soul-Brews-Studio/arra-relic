@@ -10,6 +10,8 @@ const PLUGIN = 'relic';
 export interface FakeOpts {
   space?: string; current?: string | undefined | null; id?: string; config?: Record<string, unknown>;
   env?: Record<string, string | undefined>; missing?: string[];
+  /** host members to leave out: traces.put|list|adopt, documents.put, tenant, settings, log, sdk, sdk.has */
+  without?: string[];
 }
 
 /** The host a plugin gets, in memory, with the rules core enforces that this plugin leans on (adopt's predicate, put's preflight). */
@@ -21,6 +23,7 @@ export class FakeHost {
   calls: string[] = [];
   logs: Array<{ level: string; msg: string; fields?: object }> = [];
   putDocCalls: PutDocCall[] = [];
+  adoptCalls: Array<{ ids: string[]; opts: { writtenBefore: number; project?: string } }> = [];
   failTracePut = 0;
   failDocPut = 0;
   private saved: Record<string, string | undefined> = {};
@@ -28,6 +31,7 @@ export class FakeHost {
   active: { current: string | undefined; id: string };
   configOverride: Record<string, unknown>;
   missing: Set<string>;
+  without: Set<string>;
 
   constructor(opts: FakeOpts = {}) {
     this.space = opts.space ?? 'relic';
@@ -35,6 +39,7 @@ export class FakeHost {
     if (opts.current === null) this.active.id = opts.id ?? 'default';
     this.configOverride = opts.config ?? {};
     this.missing = new Set(opts.missing ?? []);
+    this.without = new Set(opts.without ?? []);
     this.setEnv({ ORACLE_PRIVATE_SPACES: this.space, ARRA_RELIC_SPACE: this.space, ...opts.env });
   }
 
@@ -104,6 +109,7 @@ export class FakeHost {
     },
     adopt: async (items: Array<{ sessionId: string; query: string }>, opts: { writtenBefore: number; project?: string }): Promise<HostTraceAdoptResult> => {
       this.calls.push('traces.adopt');
+      this.adoptCalls.push({ ids: items.map((i) => i.sessionId), opts });
       if (!(opts.writtenBefore > 0) || opts.writtenBefore > Date.now()) throw new Error('host.traces.adopt needs opts.writtenBefore');
       const out: HostTraceAdoptResult = { moved: {}, already: [], missing: [], refused: [] };
       for (const it of items) {
@@ -154,10 +160,18 @@ export class FakeHost {
   }
 
   asHost(): PluginHost {
-    const host = { sdk: this.sdk, plugin: this.plugin, config: this.config, log: this.log, tenant: this.tenant } as unknown as Record<string, unknown>;
-    if (!this.missing.has('host.traces')) host.traces = this.tracesApi;
-    host.documents = this.documentsApi;
-    host.settings = this.settingsApi;
+    const w = this.without;
+    const host: Record<string, unknown> = { plugin: this.plugin, config: this.config };
+    if (!w.has('sdk')) host.sdk = w.has('sdk.has') ? { version: '0.3.0' } : this.sdk;
+    if (!w.has('log')) host.log = this.log;
+    if (!w.has('tenant')) host.tenant = this.tenant;
+    if (!this.missing.has('host.traces')) {
+      const t: Record<string, unknown> = { ...this.tracesApi };
+      for (const k of ['put', 'list', 'adopt']) if (w.has(`traces.${k}`)) delete t[k];
+      host.traces = t;
+    }
+    host.documents = w.has('documents.put') ? {} : this.documentsApi;
+    if (!w.has('settings')) host.settings = this.settingsApi;
     return host as unknown as PluginHost;
   }
 }

@@ -1,7 +1,6 @@
 /** Secrets, private addresses and home paths out of any text this plugin stores, returns or logs. */
 const RULES: Array<[RegExp, string]> = [
   [/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g, '[key]'],
-  
   [/\b\w{1,20}:\/\/[^/\s:@]{1,100}:[^/\s@]{1,200}@/g, '[userinfo]@'],
   [/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer [token]'],
   [/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{16,}/g, '[token]'],

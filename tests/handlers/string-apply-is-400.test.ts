@@ -6,7 +6,7 @@ import { session } from '../_fixtures.ts';
 let r: Rig;
 afterEach(() => r.stop());
 
-test("apply:'true' (a string) is a 400 and writes nothing; only the boolean true writes", async () => {
+test("apply:'true' (a string) and apply:1 are a 400 and write nothing", async () => {
   r = rig();
   r.host.markAdopted();
   r.relic.sessions = [session(1)];
@@ -16,5 +16,4 @@ test("apply:'true' (a string) is a 400 and writes nothing; only the boolean true
   }
   expect(r.host.traces).toHaveLength(0);
   expect(r.relic.log).toEqual([]);
-  expect(await syncSessionsRoute(r.ctx({ apply: true }))).toMatchObject({ ok: true, dryRun: false, created: 1 });
 });

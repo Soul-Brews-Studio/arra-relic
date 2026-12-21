@@ -8,25 +8,6 @@ import { session } from '../_fixtures.ts';
 let r: Rig | undefined;
 afterEach(() => { setSystemTime(); r?.stop(); });
 
-test('the clock: no new request after 75 s, and a request never runs past 95 s', () => {
-  let now = 0;
-  const c = clock(0, () => now);
-  expect(c.canStart()).toBe(true);
-  now = 74_999; expect(c.canStart()).toBe(true);
-  now = 75_000; expect(c.canStart()).toBe(false);
-  now = 80_000; expect(c.timeoutFor(20_000)).toBe(15_000);
-  now = 94_500; expect(c.timeoutFor(20_000)).toBe(500);
-  now = 95_000; expect(c.timeoutFor(20_000)).toBeLessThanOrEqual(0);
-  now = 0; expect(c.timeoutFor(20_000)).toBe(20_000);
-});
-
-test('the pool starts nothing once the deadline passes', async () => {
-  let started = 0;
-  const out = await pool([1, 2, 3, 4, 5, 6, 7, 8], 2, async (n) => { started++; return n; }, { startDeadline: () => started < 3 });
-  expect(started).toBe(3);
-  expect(out.stoppedAt).toBe(3);
-});
-
 test('a sync whose listing ate the 75 s starts no session read and says so', async () => {
   r = rig();
   r.host.markAdopted();

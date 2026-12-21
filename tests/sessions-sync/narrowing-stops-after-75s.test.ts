@@ -20,6 +20,6 @@ test('a request with no time left is not started', async () => {
   r = rig();
   const cfg = { relicUrl: r.relic.url, repoMark: 'x', requestTimeoutMs: 5000, sessionHome: '' } as unknown as Settings;
   const clock = { elapsed: () => 96_000, canStart: () => false, canStartMemory: () => false, timeoutFor: () => -1000 };
-  await expect(relic5(cfg, clock, new AbortController().signal).status()).rejects.toThrow();
+  await expect(relic5(cfg, clock, new AbortController().signal).status()).rejects.toThrow(/relic5 \/api\/status failed/);
   expect(r.relic.log).toEqual([]);
 });

@@ -63,11 +63,12 @@ export async function syncMemory(run: Run) {
   }
   const newKeys = new Set(plan.filter((p) => p.n === 1).map((p) => p.key));
   const stoppedEarly = shown.stoppedAt !== null;
+  const unstarted = take.length - shown.done.length - shown.failed.length; // never started: still to do
   const base = {
     ok: true as const, dryRun, notes: ofProject.length, byType, excluded, considered: take.length, stale, unchanged, truncated, keyFromTitle, vectors,
   };
   if (dryRun) {
-    return { ...base, created: newKeys.size, superseded: plan.length - newKeys.size, refused: 0, errors, remaining: open.length - take.length + shown.failed.length,
+    return { ...base, created: newKeys.size, superseded: plan.length - newKeys.size, refused: 0, errors, remaining: open.length - take.length + shown.failed.length + unstarted,
       ...(stoppedEarly ? { stoppedEarly: true } : {}),
       ...(input.sample ? { sample: plan.slice(0, 5).map((p) => oneLine(redact(p.title), 120)) } : {}) };
   }
@@ -107,6 +108,6 @@ export async function syncMemory(run: Run) {
   st.setSeen([...seen]);
   const prev = st.lastMemorySync();
   st.setLastMemorySync({ at: new Date().toISOString(), created, superseded, unchanged, keys: (prev?.keys ?? 0) + [...newKeys].filter((k) => !failedKeys.has(k)).length });
-  return { ...base, created, superseded, refused: refusedN, errors, remaining: open.length - take.length + (plan.length - written) + shown.failed.length,
+  return { ...base, created, superseded, refused: refusedN, errors, remaining: open.length - take.length + (plan.length - written) + shown.failed.length + unstarted,
     ...(stopped ? { stoppedEarly: true } : {}) };
 }

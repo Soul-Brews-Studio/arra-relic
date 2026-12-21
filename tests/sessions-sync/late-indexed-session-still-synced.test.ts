@@ -14,6 +14,6 @@ test('a session the hub indexes after the watermark passed it is still picked up
   const late = session(9, { startedAt: new Date(BASE + 3 * 3600_000).toISOString(), endedAt: new Date(BASE + 4 * 3600_000).toISOString() });
   r.relic.sessions.push(late);
   const out = await syncSessionsRoute(r.ctx({ apply: true }));
-  expect(out).toMatchObject({ ok: true, created: 1, unchanged: 1 });
+  expect(out).toMatchObject({ ok: true, created: 1, skippedSettled: 1 });
   expect(r.host.traces.map((t) => t.sessionId).sort()).toEqual(['sess-0005', 'sess-0009']);
 });
